@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulator Party & PC Storage</title>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eaf7ff;--card:#fff;--ink:#1d3a5c;--red:#ef5b5b;--blue:#4aa8d8;--line:#bfdcea;--hi:#fff0a8}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:15px Nunito,sans-serif}
+main{max-width:960px;margin:auto}
+h1,h2{font-family:'Pixelify Sans',monospace;margin:0 0 10px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+section{background:var(--card);border:3px solid var(--blue);border-radius:10px;padding:12px;margin-bottom:14px;min-width:0}
+.party{border-color:var(--red)}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer;font-weight:700}
+button:focus-visible{outline:3px solid var(--red)}
+.mon{display:block;width:100%;text-align:left;margin-bottom:6px}
+.mon[style]{display:flex;gap:10px;align-items:center;border-color:var(--t);background-image:linear-gradient(90deg,color-mix(in srgb,var(--t) 28%,transparent),transparent)}
+.ikon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--t);font-size:24px}
+.ikon{position:relative}
+.ikon img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:50%;background:#fff}
+.mon meter{display:block;width:140px;height:10px}
+.mon.sel{border-color:var(--red);border-width:4px;box-shadow:0 0 0 2px var(--red)}
+.mon.found{background:var(--hi)}
+.empty{opacity:.6;border:2px dashed var(--line);border-radius:6px;padding:8px;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+input{min-width:0;width:130px}
+input[type=number]{width:80px}
+pre{white-space:pre-wrap;margin:0}
+#msg{font-weight:700;min-height:1.5em}
+</style></head><body><main>
+<h1>Party &amp; PC Storage</h1>
+<p id="msg" role="status">Pilih Pokémon, lalu pilih aksinya.</p>
+<div class="cols">
+<section class="party"><h2 id="pt"></h2><div id="party"></div>
+<div class="row"><select id="swap" aria-label="Slot tujuan tukar"></select><button data-a="swap">Tukar posisi</button><button data-a="dep">Deposit</button><button data-a="lvl">Naik level</button><button data-a="heal">Heal semua</button><button data-a="relP">Release</button></div></section>
+<section><h2>PC Storage</h2><div class="row" id="tabs"></div><div id="box"></div>
+<div class="row"><button data-a="wd">Withdraw</button><button data-a="relB">Release</button><button data-a="add">Tambah Box</button><button data-a="del">Hapus Box kosong</button></div></section>
+</div>
+<section><h2>Tangkap &amp; cari</h2>
+<div class="row"><input id="nm" placeholder="Nama" aria-label="Nama"><input id="tp" placeholder="Tipe" aria-label="Tipe"><input id="lv" type="number" min="1" max="100" value="5" aria-label="Level"><input id="hp" type="number" min="1" value="20" aria-label="HP"><button data-a="catch">Tangkap</button></div>
+<div class="row"><input id="q" placeholder="Cari nama" aria-label="Cari nama"><button data-a="find">Cari</button></div></section>
+<section><h2>Rantai pointer</h2><pre id="chain"></pre></section>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+const mk=(id,nama,tipe,lv,hp)=>({id,nama,tipe,lv,hp,max:hp});
+let party=[mk(1,'Charmander','Fire',8,30),mk(2,'Pidgey','Flying',5,22),mk(3,'Rattata','Normal',3,18)];
+let boxes=[{id:1,isi:[mk(4,'Zubat','Poison',6,20),mk(5,'Caterpie','Bug',4,16)]},{id:2,isi:[]},{id:3,isi:[mk(6,'Geodude','Rock',7,25)]}];
+let slot=0,cur=1,pick=null,next=7,q='',pending='';
+const TIPE={fire:['🔥','#e8622c'],water:['💧','#2f7fd6'],grass:['🌿','#3f9b4a'],electric:['⚡','#d9a800'],flying:['🪶','#5aa9d6'],poison:['🧪','#8e4fb0'],bug:['🍃','#7f9a1f'],rock:['🪨','#8d7b5a'],normal:['⭐','#8a8f98']};
+const gaya=t=>TIPE[t.toLowerCase()]||['❔','#8a8f98'];
+const box=()=>boxes.find(b=>b.id===cur);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const card=(p,attr,sel,label)=>`<button class="mon${sel?' sel':''}${q&&p.nama.toLowerCase().includes(q)?' found':''}" ${attr} style="--t:${gaya(p.tipe)[1]}" aria-pressed="${sel}"><span class="ikon" aria-hidden="true">${gaya(p.tipe)[0]}<img src="img/${encodeURIComponent(p.nama.toLowerCase())}.png" alt="" onerror="this.remove()"></span><span>${label}<b>${esc(p.nama)}</b> (#${p.id}) ${esc(p.tipe)}, Lv ${p.lv}, HP ${p.hp}/${p.max}<meter min="0" max="${p.max}" value="${p.hp}"></meter></span></button>`;
+function render(){
+ $('pt').textContent=`Party ${party.length}/6`;
+ $('party').innerHTML=[0,1,2,3,4,5].map(i=>party[i]?card(party[i],`data-s="${i}"`,i===slot,`${i+1}. ${i?'':'(lead) '}`):`<div class="empty">${i+1}. Kosong</div>`).join('');
+ $('swap').innerHTML=party.map((p,i)=>`<option value="${i}">ke slot ${i+1}</option>`).join('');
+ $('tabs').innerHTML=boxes.map(b=>`<button data-b="${b.id}" class="${b.id===cur?'mon sel':''}" style="width:auto;margin:0">Box ${b.id} (${b.isi.length}/5)</button>`).join('');
+ const b=box();
+ $('box').innerHTML=!b?'<div class="empty">Belum ada Box. Tambahkan dulu.</div>':b.isi.map(p=>card(p,`data-p="${p.id}"`,p.id===pick,'')).join('')||'<div class="empty">Box ini kosong</div>';
+ $('chain').textContent='DLL: NIL <- '+party.map(p=>`[${p.nama}]`).join(' <-> ')+' -> NIL\n\nMLL:\n'+boxes.map(b=>`Box ${b.id} -> `+b.isi.map(p=>`[${p.nama}] -> `).join('')+'NIL').join('\n');
+}
+const acts={
+ swap(){const t=+$('swap').value;if(t===slot)return 'Pilih slot tujuan yang berbeda.';[party[slot],party[t]]=[party[t],party[slot]];const a=slot;slot=t;return `Slot ${a+1} dan ${t+1} ditukar. Lead: ${party[0].nama}.`},
+ dep(){const b=box();if(party.length<2)return 'Ditolak: party tidak boleh kosong.';if(!b)return 'Box tidak ada.';if(b.isi.length>=5)return `Ditolak: Box ${b.id} penuh.`;const[p]=party.splice(slot,1);b.isi.push(p);slot=0;return `${p.nama} disimpan ke Box ${b.id}.`},
+ wd(){const b=box(),i=b?b.isi.findIndex(p=>p.id===pick):-1;if(party.length>=6)return 'Ditolak: party penuh.';if(i<0)return 'Pilih Pokémon di Box dulu.';const[p]=b.isi.splice(i,1);party.push(p);pick=null;return `${p.nama} masuk ke party.`},
+ relP(){if(party.length<2)return 'Ditolak: ini Pokémon terakhir di party.';if(pending!=='relP'+party[slot].id){pending='relP'+party[slot].id;return `Lepas ${party[slot].nama}? Klik Release sekali lagi.`}const[p]=party.splice(slot,1);slot=0;return `${p.nama} dilepaskan.`},
+ relB(){const b=box(),i=b?b.isi.findIndex(p=>p.id===pick):-1;if(i<0)return 'Pilih Pokémon di Box dulu.';if(pending!=='relB'+pick){pending='relB'+pick;return `Lepas ${b.isi[i].nama}? Klik Release sekali lagi.`}const[p]=b.isi.splice(i,1);pick=null;return `${p.nama} dilepaskan.`},
+ lvl(){const p=party[slot];if(p.lv>=100)return 'Level sudah maksimum.';p.lv++;p.max+=4;p.hp=p.max;return `${p.nama} naik ke Lv ${p.lv}.`},
+ heal(){party.forEach(p=>p.hp=p.max);return 'Semua Pokémon di party dipulihkan.'},
+ add(){let id=1;while(boxes.some(b=>b.id===id))id++;boxes.push({id,isi:[]});cur=id;pick=null;return `Box ${id} ditambahkan.`},
+ del(){const b=box();if(!b)return 'Box tidak ada.';if(b.isi.length)return 'Ditolak: Box masih berisi Pokémon.';boxes=boxes.filter(x=>x!==b);cur=boxes[0]?.id;return `Box ${b.id} dihapus.`},
+ catch(){const n=$('nm').value.trim(),t=$('tp').value.trim(),l=+$('lv').value,h=+$('hp').value;if(!n||!t||!Number.isInteger(l)||l<1||l>100||!Number.isInteger(h)||h<1)return 'Isi nama, tipe, level 1-100, dan HP lebih dari 0.';const p=mk(next,n,t,l,h);if(party.length<6){party.push(p);next++;return `${n} masuk ke party.`}const b=boxes.find(b=>b.isi.length<5);if(!b)return 'Gagal: party dan semua Box penuh.';b.isi.push(p);next++;return `Party penuh, ${n} dikirim ke Box ${b.id}.`},
+ find(){q=$('q').value.trim().toLowerCase();if(!q)return 'Masukkan nama Pokémon.';const r=[];party.forEach((p,i)=>p.nama.toLowerCase().includes(q)&&r.push(`${p.nama} di party slot ${i+1}`));boxes.forEach(b=>b.isi.forEach(p=>p.nama.toLowerCase().includes(q)&&r.push(`${p.nama} di Box ${b.id}`)));return r.join('; ')||'Tidak ditemukan di party maupun PC Storage.'}
+};
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.a){$('msg').textContent=acts[d.a]();if(!d.a.startsWith('rel'))pending=''}
+ else{pending='';if(d.s)slot=+d.s;if(d.b){cur=+d.b;pick=null}if(d.p)pick=+d.p}
+ render()});
+render();
+</script></body></html>
